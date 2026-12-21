@@ -104,7 +104,10 @@ class _MasterScreenState extends State<MasterScreen>
     try {
       if (isEdit) {
         await LocalDb.instance.updateProduk(
-          produk.copyWith(namaProduk: formData.nama, hargaDasar: formData.harga),
+          produk.copyWith(
+            namaProduk: formData.nama,
+            hargaDasar: formData.harga,
+          ),
         );
         if (!mounted) return;
         _showMessage('Produk "${formData.nama}" berhasil diperbarui.');
@@ -246,7 +249,9 @@ class _MasterScreenState extends State<MasterScreen>
       ),
       body: _buildBody(),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: isProdukTab ? () => _showProdukDialog() : () => _showAgenDialog(),
+        onPressed: isProdukTab
+            ? () => _showProdukDialog()
+            : () => _showAgenDialog(),
         icon: const Icon(Icons.add),
         label: Text(isProdukTab ? 'Tambah Produk' : 'Tambah Agen'),
       ),
@@ -279,10 +284,7 @@ class _MasterScreenState extends State<MasterScreen>
 
     return TabBarView(
       controller: _tabController,
-      children: [
-        _buildProdukTab(),
-        _buildAgenTab(),
-      ],
+      children: [_buildProdukTab(), _buildAgenTab()],
     );
   }
 
@@ -326,7 +328,9 @@ class _MasterScreenState extends State<MasterScreen>
                 ),
               ),
               title: Text(produk.namaProduk),
-              subtitle: Text('Harga dasar: ${_formatRupiah(produk.hargaDasar)}'),
+              subtitle: Text(
+                'Harga dasar: ${_formatRupiah(produk.hargaDasar)}',
+              ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -468,7 +472,7 @@ class _ProdukFormDialogState extends State<_ProdukFormDialog> {
               controller: _namaController,
               decoration: const InputDecoration(
                 labelText: 'Nama Produk',
-                hintText: 'Mis. Risoles Mayo',
+                hintText: '  Risoles Mayo',
                 border: OutlineInputBorder(),
               ),
               textCapitalization: TextCapitalization.words,
@@ -485,7 +489,7 @@ class _ProdukFormDialogState extends State<_ProdukFormDialog> {
               controller: _hargaController,
               decoration: const InputDecoration(
                 labelText: 'Harga Dasar (Rp)',
-                hintText: 'Mis. 3000',
+                hintText: '  3000',
                 prefixText: 'Rp ',
                 border: OutlineInputBorder(),
               ),
@@ -512,10 +516,7 @@ class _ProdukFormDialogState extends State<_ProdukFormDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Batal'),
         ),
-        FilledButton(
-          onPressed: _submit,
-          child: const Text('Simpan'),
-        ),
+        FilledButton(onPressed: _submit, child: const Text('Simpan')),
       ],
     );
   }
@@ -538,12 +539,8 @@ class _AgenFormDialogState extends State<_AgenFormDialog> {
   @override
   void initState() {
     super.initState();
-    _namaController = TextEditingController(
-      text: widget.agen?.namaAgen ?? '',
-    );
-    _hpController = TextEditingController(
-      text: widget.agen?.noHp ?? '',
-    );
+    _namaController = TextEditingController(text: widget.agen?.namaAgen ?? '');
+    _hpController = TextEditingController(text: widget.agen?.noHp ?? '');
   }
 
   @override
@@ -576,7 +573,7 @@ class _AgenFormDialogState extends State<_AgenFormDialog> {
               controller: _namaController,
               decoration: const InputDecoration(
                 labelText: 'Nama Agen',
-                hintText: 'Mis. Bu Siti',
+                hintText: '  Bu Siti',
                 border: OutlineInputBorder(),
               ),
               textCapitalization: TextCapitalization.words,
@@ -593,7 +590,7 @@ class _AgenFormDialogState extends State<_AgenFormDialog> {
               controller: _hpController,
               decoration: const InputDecoration(
                 labelText: 'No. HP (Opsional)',
-                hintText: 'Mis. 08123456789',
+                hintText: '  08123456789',
                 border: OutlineInputBorder(),
               ),
               keyboardType: TextInputType.phone,
@@ -608,10 +605,7 @@ class _AgenFormDialogState extends State<_AgenFormDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Batal'),
         ),
-        FilledButton(
-          onPressed: _submit,
-          child: const Text('Simpan'),
-        ),
+        FilledButton(onPressed: _submit, child: const Text('Simpan')),
       ],
     );
   }

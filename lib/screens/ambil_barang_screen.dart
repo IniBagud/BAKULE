@@ -251,12 +251,7 @@ class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
         return;
       }
 
-      items.add(
-        ItemTransaksi.fromProduk(
-          produk: produk,
-          qtyBawa: qtyBawa,
-        ),
-      );
+      items.add(ItemTransaksi.fromProduk(produk: produk, qtyBawa: qtyBawa));
     }
 
     if (items.isEmpty) {
@@ -291,9 +286,7 @@ class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Catat Ambil Barang'),
-      ),
+      appBar: AppBar(title: const Text('Catat Ambil Barang')),
       body: _buildBody(),
       bottomNavigationBar: _isLoading || _errorMessage != null
           ? null
@@ -378,7 +371,8 @@ class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
                   border: OutlineInputBorder(),
                 ),
                 items: _agenList.map((agen) {
-                  final hasHp = agen.noHp != null && agen.noHp!.trim().isNotEmpty;
+                  final hasHp =
+                      agen.noHp != null && agen.noHp!.trim().isNotEmpty;
                   return DropdownMenuItem<int>(
                     value: agen.id,
                     child: Text(
@@ -478,10 +472,7 @@ class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                   side: isSelected
-                      ? BorderSide(
-                          color: theme.colorScheme.primary,
-                          width: 1.5,
-                        )
+                      ? BorderSide(color: theme.colorScheme.primary, width: 1.5)
                       : BorderSide.none,
                 ),
                 child: Padding(
@@ -672,7 +663,7 @@ class _TambahAgenCepatDialogState extends State<_TambahAgenCepatDialog> {
               controller: _namaController,
               decoration: const InputDecoration(
                 labelText: 'Nama Agen',
-                hintText: 'Mis. Pak Budi',
+                hintText: 'Pak Budi',
                 border: OutlineInputBorder(),
               ),
               textCapitalization: TextCapitalization.words,
@@ -690,7 +681,7 @@ class _TambahAgenCepatDialogState extends State<_TambahAgenCepatDialog> {
               controller: _hpController,
               decoration: const InputDecoration(
                 labelText: 'No. HP (Opsional)',
-                hintText: 'Mis. 08123456789',
+                hintText: '08123456789',
                 border: OutlineInputBorder(),
               ),
               keyboardType: TextInputType.phone,
@@ -705,10 +696,7 @@ class _TambahAgenCepatDialogState extends State<_TambahAgenCepatDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Batal'),
         ),
-        FilledButton(
-          onPressed: _submit,
-          child: const Text('Simpan'),
-        ),
+        FilledButton(onPressed: _submit, child: const Text('Simpan')),
       ],
     );
   }

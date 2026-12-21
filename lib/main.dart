@@ -17,7 +17,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Bakule',
+      title: 'BAKULE',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
@@ -177,11 +177,9 @@ class _BerandaTabState extends State<_BerandaTab> {
   }
 
   Future<void> _openAmbilBarang() async {
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => const AmbilBarangScreen(),
-      ),
-    );
+    final saved = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const AmbilBarangScreen()));
     if (saved == true && mounted) {
       await _loadData();
     }
@@ -189,9 +187,7 @@ class _BerandaTabState extends State<_BerandaTab> {
 
   Future<void> _openSetoran(Transaksi transaksi) async {
     final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => SetoranScreen(transaksi: transaksi),
-      ),
+      MaterialPageRoute(builder: (_) => SetoranScreen(transaksi: transaksi)),
     );
     if (saved == true && mounted) {
       await _loadData();
@@ -207,12 +203,12 @@ class _BerandaTabState extends State<_BerandaTab> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Bakule'),
+            const Text('BAKULE'),
             Text(
               _formatTanggalHariIni(hariIni),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),
@@ -263,15 +259,14 @@ class _BerandaTabState extends State<_BerandaTab> {
             children: [
               Text(
                 'Transaksi Hari Ini',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w600),
               ),
               Text(
                 '${_transaksiHariIni.length} agen',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -312,7 +307,7 @@ class _BerandaTabState extends State<_BerandaTab> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Total Uang Masuk (SELESAI)',
+                        'Total Uang Masuk',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onPrimaryContainer,
                         ),
@@ -426,16 +421,17 @@ class _BerandaTabState extends State<_BerandaTab> {
   Widget _buildTransaksiCard(Transaksi transaksi) {
     final theme = Theme.of(context);
     final isSelesai = transaksi.isSelesai;
-    final statusColor =
-        isSelesai ? Colors.green.shade800 : Colors.orange.shade900;
+    final statusColor = isSelesai
+        ? Colors.green.shade800
+        : Colors.orange.shade900;
     final statusBg = isSelesai
         ? Colors.green.withValues(alpha: 0.14)
         : Colors.orange.withValues(alpha: 0.15);
 
     final subtitle = isSelesai
         ? 'Dibawa ${transaksi.totalDibawa} • '
-            'Terjual ${transaksi.totalTerjual} • '
-            '${_formatRupiah(transaksi.totalWajibSetor)}'
+              'Terjual ${transaksi.totalTerjual} • '
+              '${_formatRupiah(transaksi.totalWajibSetor)}'
         : 'Dibawa ${transaksi.totalDibawa} pcs • Ketuk untuk input setoran';
 
     return Card(
