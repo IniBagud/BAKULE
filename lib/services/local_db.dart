@@ -18,10 +18,7 @@ enum PeriodeFilter {
 }
 
 class RentangTanggal {
-  const RentangTanggal({
-    required this.mulai,
-    required this.selesai,
-  });
+  const RentangTanggal({required this.mulai, required this.selesai});
 
   /// Tanggal awal inklusif (dinormalisasi ke 00:00:00 waktu lokal).
   final DateTime mulai;
@@ -134,7 +131,7 @@ class LocalDb {
   }
 
   // ---------------------------------------------------------------------------
-  // Rentang Tanggal Helper
+  //                         Rentang Tanggal Helper
   // ---------------------------------------------------------------------------
 
   static RentangTanggal hitungRentangTanggal(
@@ -218,11 +215,7 @@ class LocalDb {
 
   Future<int> deleteProduk(int id) async {
     final db = await database;
-    return db.delete(
-      _tableProduk,
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    return db.delete(_tableProduk, where: 'id = ?', whereArgs: [id]);
   }
 
   // ---------------------------------------------------------------------------
@@ -264,21 +257,12 @@ class LocalDb {
     }
     final db = await database;
     final data = agen.toMap()..remove('id');
-    return db.update(
-      _tableAgen,
-      data,
-      where: 'id = ?',
-      whereArgs: [agen.id],
-    );
+    return db.update(_tableAgen, data, where: 'id = ?', whereArgs: [agen.id]);
   }
 
   Future<int> deleteAgen(int id) async {
     final db = await database;
-    return db.delete(
-      _tableAgen,
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    return db.delete(_tableAgen, where: 'id = ?', whereArgs: [id]);
   }
 
   // ---------------------------------------------------------------------------
@@ -417,7 +401,9 @@ class LocalDb {
         limit: 1,
       );
       if (headerRows.isEmpty) {
-        throw ArgumentError('Transaksi dengan id $transaksiId tidak ditemukan.');
+        throw ArgumentError(
+          'Transaksi dengan id $transaksiId tidak ditemukan.',
+        );
       }
 
       final existingRows = await txn.query(
@@ -449,7 +435,9 @@ class LocalDb {
           );
         }
         if (!seenIds.add(itemId)) {
-          throw ArgumentError('Item dengan id $itemId tercatat lebih dari sekali.');
+          throw ArgumentError(
+            'Item dengan id $itemId tercatat lebih dari sekali.',
+          );
         }
 
         final existing = existingById[itemId]!;
@@ -496,11 +484,7 @@ class LocalDb {
 
   Future<int> deleteTransaksi(int id) async {
     final db = await database;
-    return db.delete(
-      _tableTransaksi,
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    return db.delete(_tableTransaksi, where: 'id = ?', whereArgs: [id]);
   }
 
   // ---------------------------------------------------------------------------
@@ -591,8 +575,7 @@ class LocalDb {
     List<Object?>? whereArgs,
   }) async {
     final whereClause = where == null ? '' : 'WHERE $where';
-    final headerRows = await db.rawQuery(
-      '''
+    final headerRows = await db.rawQuery('''
       SELECT
         t.id,
         t.agen_id,
@@ -603,9 +586,7 @@ class LocalDb {
       LEFT JOIN $_tableAgen a ON a.id = t.agen_id
       $whereClause
       ORDER BY t.tanggal DESC, t.id DESC
-      ''',
-      whereArgs,
-    );
+      ''', whereArgs);
 
     if (headerRows.isEmpty) {
       return [];
@@ -639,10 +620,7 @@ class LocalDb {
 
     return headerRows.map((row) {
       final id = row['id'] as int;
-      return Transaksi.fromMap(
-        row,
-        items: itemsByTransaksi[id] ?? const [],
-      );
+      return Transaksi.fromMap(row, items: itemsByTransaksi[id] ?? const []);
     }).toList();
   }
 }

@@ -93,9 +93,21 @@ class _BerandaTab extends StatefulWidget {
 }
 
 class _BerandaTabState extends State<_BerandaTab> {
-  List<Transaksi> _transaksiHariIni = [];
+  static DateTime _normalizeDate(DateTime date) {
+    return DateTime(date.year, date.month, date.day);
+  }
+
+  DateTime _selectedDate = _normalizeDate(DateTime.now());
+  List<Transaksi> _transaksiList = [];
   bool _isLoading = true;
   String? _errorMessage;
+
+  bool get _isToday {
+    final today = _normalizeDate(DateTime.now());
+    return _selectedDate.year == today.year &&
+        _selectedDate.month == today.month &&
+        _selectedDate.day == today.day;
+  }
 
   @override
   void initState() {
@@ -110,29 +122,53 @@ class _BerandaTabState extends State<_BerandaTab> {
     });
 
     try {
-      final list = await LocalDb.instance.getTransaksiHariIni();
+      final list = await LocalDb.instance.getTransaksiHariIni(
+        acuan: _selectedDate,
+      );
       if (!mounted) return;
       setState(() {
-        _transaksiHariIni = list;
+        _transaksiList = list;
         _isLoading = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = 'Gagal memuat data hari ini: $e';
+        _errorMessage = 'Gagal memuat data transaksi: $e';
         _isLoading = false;
       });
     }
   }
 
-  int get _totalUangMasuk => _transaksiHariIni
+  void _ubahTanggal(DateTime tanggalBaru) {
+    final normal = _normalizeDate(tanggalBaru);
+    if (normal.year == _selectedDate.year &&
+        normal.month == _selectedDate.month &&
+        normal.day == _selectedDate.day) {
+      return;
+    }
+    _selectedDate = normal;
+    _loadData();
+  }
+
+  Future<void> _pickTanggal() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+    );
+    if (picked == null || !mounted) return;
+    _ubahTanggal(picked);
+  }
+
+  int get _totalUangMasuk => _transaksiList
       .where((trx) => trx.isSelesai)
       .fold(0, (sum, trx) => sum + trx.totalWajibSetor);
 
   int get _totalProdukDibawa =>
-      _transaksiHariIni.fold(0, (sum, trx) => sum + trx.totalDibawa);
+      _transaksiList.fold(0, (sum, trx) => sum + trx.totalDibawa);
 
-  int get _totalSisaLayak => _transaksiHariIni
+  int get _totalSisaLayak => _transaksiList
       .where((trx) => trx.isSelesai)
       .fold(0, (sum, trx) => sum + trx.totalSisaLayak);
 
@@ -149,16 +185,7 @@ class _BerandaTabState extends State<_BerandaTab> {
     return 'Rp $buffer';
   }
 
-  String _formatTanggalHariIni(DateTime date) {
-    const namaHari = [
-      'Senin',
-      'Selasa',
-      'Rabu',
-      'Kamis',
-      'Jumat',
-      'Sabtu',
-      'Minggu',
-    ];
+  String _formatTanggalPendek(DateTime date) {
     const namaBulan = [
       'Jan',
       'Feb',
@@ -173,13 +200,28 @@ class _BerandaTabState extends State<_BerandaTab> {
       'Nov',
       'Des',
     ];
-    return '${namaHari[date.weekday - 1]}, ${date.day} ${namaBulan[date.month - 1]} ${date.year}';
+    return '${date.day} ${namaBulan[date.month - 1]} ${date.year}';
+  }
+
+  String _formatTanggalLengkap(DateTime date) {
+    const namaHari = [
+      'Senin',
+      'Selasa',
+      'Rabu',
+      'Kamis',
+      'Jumat',
+      'Sabtu',
+      'Minggu',
+    ];
+    return '${namaHari[date.weekday - 1]}, ${_formatTanggalPendek(date)}';
   }
 
   Future<void> _openAmbilBarang() async {
-    final saved = await Navigator.of(
-      context,
-    ).push<bool>(MaterialPageRoute(builder: (_) => const AmbilBarangScreen()));
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => AmbilBarangScreen(initialDate: _selectedDate),
+      ),
+    );
     if (saved == true && mounted) {
       await _loadData();
     }
@@ -194,26 +236,104 @@ class _BerandaTabState extends State<_BerandaTab> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final hariIni = DateTime.now();
+  Widget _buildDateSelectorBar() {
+    final theme = Theme.of(context);
+    final isToday = _isToday;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('BAKULE'),
-            Text(
-              _formatTanggalHariIni(hariIni),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border(
+          bottom: BorderSide(
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
+          ),
         ),
       ),
-      body: _buildBody(),
+      child: Row(
+        children: [
+          IconButton(
+            onPressed: () => _ubahTanggal(
+              DateTime(
+                _selectedDate.year,
+                _selectedDate.month,
+                _selectedDate.day - 1,
+              ),
+            ),
+            icon: const Icon(Icons.chevron_left),
+            tooltip: 'Mundur 1 hari',
+            visualDensity: VisualDensity.compact,
+          ),
+          Expanded(
+            child: InkWell(
+              onTap: _pickTanggal,
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.calendar_today_outlined,
+                      size: 16,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        _formatTanggalLengkap(_selectedDate),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (!isToday)
+            Padding(
+              padding: const EdgeInsets.only(right: 2),
+              child: ActionChip(
+                label: const Text('Hari Ini'),
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                labelStyle: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+                onPressed: () => _ubahTanggal(DateTime.now()),
+              ),
+            ),
+          IconButton(
+            onPressed: () => _ubahTanggal(
+              DateTime(
+                _selectedDate.year,
+                _selectedDate.month,
+                _selectedDate.day + 1,
+              ),
+            ),
+            icon: const Icon(Icons.chevron_right),
+            tooltip: 'Maju 1 hari',
+            visualDensity: VisualDensity.compact,
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('BAKULE')),
+      body: Column(
+        children: [
+          _buildDateSelectorBar(),
+          Expanded(child: _buildBody()),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openAmbilBarang,
         icon: const Icon(Icons.add),
@@ -246,6 +366,10 @@ class _BerandaTabState extends State<_BerandaTab> {
       );
     }
 
+    final sectionTitle = _isToday
+        ? 'Transaksi Hari Ini'
+        : 'Transaksi ${_formatTanggalPendek(_selectedDate)}';
+
     return RefreshIndicator(
       onRefresh: _loadData,
       child: ListView(
@@ -258,12 +382,12 @@ class _BerandaTabState extends State<_BerandaTab> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Transaksi Hari Ini',
+                sectionTitle,
                 style: Theme.of(context).textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.w600),
               ),
               Text(
-                '${_transaksiHariIni.length} agen',
+                '${_transaksiList.length} agen',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
@@ -271,13 +395,13 @@ class _BerandaTabState extends State<_BerandaTab> {
             ],
           ),
           const SizedBox(height: 8),
-          if (_transaksiHariIni.isEmpty)
+          if (_transaksiList.isEmpty)
             _buildEmptyState()
           else
-            ...List.generate(_transaksiHariIni.length, (index) {
+            ...List.generate(_transaksiList.length, (index) {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: _buildTransaksiCard(_transaksiHariIni[index]),
+                child: _buildTransaksiCard(_transaksiList[index]),
               );
             }),
         ],
@@ -387,6 +511,13 @@ class _BerandaTabState extends State<_BerandaTab> {
 
   Widget _buildEmptyState() {
     final theme = Theme.of(context);
+    final emptyTitle = _isToday
+        ? 'Belum ada transaksi hari ini.'
+        : 'Belum ada transaksi pada ${_formatTanggalPendek(_selectedDate)}.';
+    final emptySubtitle = _isToday
+        ? 'Tekan "+ Catat Ambil Barang" untuk mulai mencatat pembagian stok pagi.'
+        : 'Tekan "+ Catat Ambil Barang" untuk mencatat transaksi di tanggal ini.';
+
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -400,13 +531,13 @@ class _BerandaTabState extends State<_BerandaTab> {
             ),
             const SizedBox(height: 10),
             Text(
-              'Belum ada transaksi hari ini.',
+              emptyTitle,
               style: theme.textTheme.titleSmall,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 4),
             Text(
-              'Tekan "+ Catat Ambil Barang" untuk mulai mencatat pembagian stok pagi.',
+              emptySubtitle,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

@@ -8,7 +8,12 @@ import '../models/transaksi.dart';
 import '../services/local_db.dart';
 
 class AmbilBarangScreen extends StatefulWidget {
-  const AmbilBarangScreen({super.key});
+  const AmbilBarangScreen({
+    super.key,
+    this.initialDate,
+  });
+
+  final DateTime? initialDate;
 
   @override
   State<AmbilBarangScreen> createState() => _AmbilBarangScreenState();
@@ -34,6 +39,7 @@ class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedTanggal = _normalizeDate(widget.initialDate ?? DateTime.now());
     _loadData();
   }
 
