@@ -1,6 +1,6 @@
 # BAKULE
 
-Aplikasi mobile _offline-first_ berbasis Flutter untuk mencatat sistem titip jual (konsinyasi) makanan harian keluarga ke agen penjual perorangan. Dirancang ringan dan praktis untuk mencatat stok keluar di pagi hari, memvalidasi setoran serta sisa produk di sore hari, hingga memantau performa penjualan tanpa bergantung pada koneksi internet.
+Projek ini merupakan projek pribadi. Aplikasi mobile _offline_ berbasis Flutter untuk mencatat sistem titip jual (konsinyasi) makanan harian keluarga ke agen penjual perorangan. Dirancang ringan dan praktis untuk mencatat stok keluar di pagi hari, memvalidasi setoran serta sisa produk di sore hari, hingga memantau performa penjualan tanpa bergantung pada koneksi internet.
 
 ## Fitur Utama (v1.0.0)
 
@@ -20,5 +20,5 @@ Aplikasi mobile _offline-first_ berbasis Flutter untuk mencatat sistem titip jua
 ## Teknologi
 
 - **Framework:** Flutter (Dart)
-- **Penyimpanan Lokal:** `sqflite` (dan `sqflite_common_ffi` untuk pengujian di desktop)
+- **Penyimpanan Lokal:** `sqflite`
 - **Arsitektur:** Sederhana & modular (`models/`, `services/`, `screens/`)
