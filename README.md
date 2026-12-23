@@ -2,7 +2,7 @@
 
 Projek ini merupakan projek pribadi. Aplikasi mobile _offline_ berbasis Flutter untuk mencatat sistem titip jual (konsinyasi) makanan harian keluarga ke agen penjual perorangan. Dirancang ringan dan praktis untuk mencatat stok keluar di pagi hari, memvalidasi setoran serta sisa produk di sore hari, hingga memantau performa penjualan tanpa bergantung pada koneksi internet.
 
-## Fitur Utama (v1.0.0)
+## Fitur Utama
 
 - **Beranda (Ringkasan Harian):** Menampilkan total uang masuk, total produk yang dibawa, total sisa layak jual, serta daftar agen yang bertransaksi pada hari tersebut beserta statusnya (`BERJALAN` / `SELESAI`).
 - **Pencatatan Ambil Barang:** Mendukung jumlah agen yang dinamis setiap hari dan multi-produk dalam satu transaksi. Dilengkapi tombol **+ Tambah Agen Cepat** langsung di form agar tidak perlu berpindah menu.
