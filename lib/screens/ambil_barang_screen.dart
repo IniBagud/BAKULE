@@ -11,9 +11,11 @@ class AmbilBarangScreen extends StatefulWidget {
   const AmbilBarangScreen({
     super.key,
     this.initialDate,
+    this.transaksiToEdit,
   });
 
   final DateTime? initialDate;
+  final Transaksi? transaksiToEdit;
 
   @override
   State<AmbilBarangScreen> createState() => _AmbilBarangScreenState();
@@ -22,6 +24,7 @@ class AmbilBarangScreen extends StatefulWidget {
 class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
   List<Agen> _agenList = [];
   List<Produk> _produkList = [];
+  Map<int, String> _statusAgenPerTanggal = {};
 
   int? _selectedAgenId;
   DateTime _selectedTanggal = _normalizeDate(DateTime.now());
@@ -29,8 +32,12 @@ class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
   final Map<int, TextEditingController> _qtyControllers = {};
 
   bool _isLoading = true;
+  bool _isLoadingStatusAgen = false;
   bool _isSaving = false;
   String? _errorMessage;
+  int _statusRequestToken = 0;
+
+  bool get _isEditMode => widget.transaksiToEdit != null;
 
   static DateTime _normalizeDate(DateTime date) {
     return DateTime(date.year, date.month, date.day);
@@ -39,7 +46,13 @@ class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
   @override
   void initState() {
     super.initState();
-    _selectedTanggal = _normalizeDate(widget.initialDate ?? DateTime.now());
+    final edit = widget.transaksiToEdit;
+    if (edit != null) {
+      _selectedTanggal = _normalizeDate(edit.tanggal);
+      _selectedAgenId = edit.agenId;
+    } else {
+      _selectedTanggal = _normalizeDate(widget.initialDate ?? DateTime.now());
+    }
     _loadData();
   }
 
@@ -49,6 +62,18 @@ class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
       controller.dispose();
     }
     super.dispose();
+  }
+
+  Map<int, String> _buildStatusAgenMap(List<Transaksi> transaksiList) {
+    final map = <int, String>{};
+    for (final trx in transaksiList) {
+      final agenId = trx.agenId;
+      if (agenId == null) continue;
+      final existing = map[agenId];
+      if (existing == StatusTransaksi.berjalan.value) continue;
+      map[agenId] = trx.status.value;
+    }
+    return map;
   }
 
   Future<void> _loadData() async {
@@ -61,11 +86,14 @@ class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
       final results = await Future.wait([
         LocalDb.instance.getAllAgen(),
         LocalDb.instance.getAllProduk(),
+        LocalDb.instance.getTransaksiHariIni(acuan: _selectedTanggal),
       ]);
       if (!mounted) return;
 
       final agenList = results[0] as List<Agen>;
       final produkList = results[1] as List<Produk>;
+      final transaksiList = results[2] as List<Transaksi>;
+      final statusMap = _buildStatusAgenMap(transaksiList);
 
       for (final produk in produkList) {
         final id = produk.id;
@@ -74,12 +102,29 @@ class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
         }
       }
 
+      final edit = widget.transaksiToEdit;
+      if (edit != null && _selectedProduk.isEmpty) {
+        for (final item in edit.items) {
+          final produkId = item.produkId;
+          if (produkId != null && _qtyControllers.containsKey(produkId)) {
+            _selectedProduk[produkId] = true;
+            _qtyControllers[produkId]!.text = item.qtyBawa.toString();
+          }
+        }
+      }
+
       setState(() {
         _agenList = agenList;
         _produkList = produkList;
-        if (_selectedAgenId != null &&
-            !_agenList.any((a) => a.id == _selectedAgenId)) {
-          _selectedAgenId = null;
+        _statusAgenPerTanggal = statusMap;
+        if (!_isEditMode && _selectedAgenId != null) {
+          final agenAda = _agenList.any((a) => a.id == _selectedAgenId);
+          final agenTersedia = !_statusAgenPerTanggal.containsKey(
+            _selectedAgenId,
+          );
+          if (!agenAda || !agenTersedia) {
+            _selectedAgenId = null;
+          }
         }
         _isLoading = false;
       });
@@ -89,6 +134,37 @@ class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
         _errorMessage = 'Gagal memuat data: $e';
         _isLoading = false;
       });
+    }
+  }
+
+  Future<void> _loadStatusAgenUntukTanggal(DateTime tanggal) async {
+    final token = ++_statusRequestToken;
+    setState(() {
+      _isLoadingStatusAgen = true;
+    });
+
+    try {
+      final transaksiList = await LocalDb.instance.getTransaksiHariIni(
+        acuan: tanggal,
+      );
+      if (!mounted || token != _statusRequestToken) return;
+
+      final statusMap = _buildStatusAgenMap(transaksiList);
+      setState(() {
+        _statusAgenPerTanggal = statusMap;
+        if (!_isEditMode &&
+            _selectedAgenId != null &&
+            _statusAgenPerTanggal.containsKey(_selectedAgenId)) {
+          _selectedAgenId = null;
+        }
+        _isLoadingStatusAgen = false;
+      });
+    } catch (e) {
+      if (!mounted || token != _statusRequestToken) return;
+      setState(() {
+        _isLoadingStatusAgen = false;
+      });
+      _showMessage('Gagal memuat status agen: $e', isError: true);
     }
   }
 
@@ -198,9 +274,12 @@ class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
       lastDate: DateTime(2100),
     );
     if (picked == null || !mounted) return;
+    final nextTanggal = _normalizeDate(picked);
+    if (nextTanggal == _selectedTanggal) return;
     setState(() {
-      _selectedTanggal = _normalizeDate(picked);
+      _selectedTanggal = nextTanggal;
     });
+    await _loadStatusAgenUntukTanggal(nextTanggal);
   }
 
   Future<void> _showTambahAgenCepatDialog() async {
@@ -231,6 +310,14 @@ class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
   Future<void> _simpanTransaksi() async {
     if (_selectedAgenId == null) {
       _showMessage('Pilih agen penjual terlebih dahulu.', isError: true);
+      return;
+    }
+
+    if (!_isEditMode && _statusAgenPerTanggal.containsKey(_selectedAgenId)) {
+      _showMessage(
+        'Agen tersebut sudah memiliki transaksi pada tanggal ini.',
+        isError: true,
+      );
       return;
     }
 
@@ -268,19 +355,28 @@ class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
     setState(() => _isSaving = true);
 
     try {
-      final transaksi = Transaksi(
-        agenId: selectedAgen.id,
-        namaAgen: selectedAgen.namaAgen,
-        tanggal: _selectedTanggal,
-        status: StatusTransaksi.berjalan,
-        items: items,
-      );
-
-      await LocalDb.instance.insertTransaksi(transaksi);
-      if (!mounted) return;
-      _showMessage(
-        'Transaksi ${selectedAgen.namaAgen} berhasil disimpan (BERJALAN).',
-      );
+      final edit = widget.transaksiToEdit;
+      if (edit != null && edit.id != null) {
+        await LocalDb.instance.updateItemsTransaksi(
+          transaksiId: edit.id!,
+          items: items,
+        );
+        if (!mounted) return;
+        _showMessage('Barang bawaan ${edit.namaAgen} berhasil diperbarui.');
+      } else {
+        final transaksi = Transaksi(
+          agenId: selectedAgen.id,
+          namaAgen: selectedAgen.namaAgen,
+          tanggal: _selectedTanggal,
+          status: StatusTransaksi.berjalan,
+          items: items,
+        );
+        await LocalDb.instance.insertTransaksi(transaksi);
+        if (!mounted) return;
+        _showMessage(
+          'Transaksi ${selectedAgen.namaAgen} berhasil disimpan (BERJALAN).',
+        );
+      }
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
@@ -292,7 +388,9 @@ class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Catat Ambil Barang')),
+      appBar: AppBar(
+        title: Text(_isEditMode ? 'Edit Barang Bawaan' : 'Catat Ambil Barang'),
+      ),
       body: _buildBody(),
       bottomNavigationBar: _isLoading || _errorMessage != null
           ? null
@@ -338,6 +436,10 @@ class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
 
   Widget _buildAgenSection() {
     final theme = Theme.of(context);
+    final dropdownKey = ValueKey(
+      '${_selectedTanggal.toIso8601String()}-$_selectedAgenId-${_isEditMode ? 'edit' : 'new'}',
+    );
+
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -353,14 +455,21 @@ class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
-                TextButton.icon(
-                  onPressed: _showTambahAgenCepatDialog,
-                  icon: const Icon(Icons.person_add_alt_1, size: 18),
-                  label: const Text('Tambah Agen Cepat'),
-                ),
+                if (!_isEditMode)
+                  TextButton.icon(
+                    onPressed: _showTambahAgenCepatDialog,
+                    icon: const Icon(Icons.person_add_alt_1, size: 18),
+                    label: const Text('Tambah Agen Cepat'),
+                  ),
               ],
             ),
-            const SizedBox(height: 8),
+            if (_isLoadingStatusAgen)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: LinearProgressIndicator(minHeight: 2),
+              )
+            else
+              const SizedBox(height: 8),
             if (_agenList.isEmpty)
               Text(
                 'Belum ada data agen. Tekan "Tambah Agen Cepat" untuk membuat agen baru.',
@@ -370,28 +479,54 @@ class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
               )
             else
               DropdownButtonFormField<int>(
+                key: dropdownKey,
                 initialValue: _selectedAgenId,
                 isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Pilih Agen',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: _isEditMode
+                      ? 'Agen (Terkunci)'
+                      : 'Pilih Agen',
+                  border: const OutlineInputBorder(),
                 ),
                 items: _agenList.map((agen) {
                   final hasHp =
                       agen.noHp != null && agen.noHp!.trim().isNotEmpty;
+                  final status = agen.id != null
+                      ? _statusAgenPerTanggal[agen.id]
+                      : null;
+                  final isDisabled = !_isEditMode && status != null;
+
+                  String label;
+                  if (isDisabled) {
+                    if (status == StatusTransaksi.berjalan.value) {
+                      label = '${agen.namaAgen} — Agen sedang berjualan hari ini';
+                    } else {
+                      label = '${agen.namaAgen} — Sudah selesai hari ini';
+                    }
+                  } else {
+                    label =
+                        hasHp ? '${agen.namaAgen} (${agen.noHp})' : agen.namaAgen;
+                  }
+
                   return DropdownMenuItem<int>(
                     value: agen.id,
+                    enabled: !isDisabled,
                     child: Text(
-                      hasHp ? '${agen.namaAgen} (${agen.noHp})' : agen.namaAgen,
+                      label,
                       overflow: TextOverflow.ellipsis,
+                      style: isDisabled
+                          ? TextStyle(color: theme.disabledColor)
+                          : null,
                     ),
                   );
                 }).toList(),
-                onChanged: (value) {
-                  setState(() {
-                    _selectedAgenId = value;
-                  });
-                },
+                onChanged: _isEditMode
+                    ? null
+                    : (value) {
+                        setState(() {
+                          _selectedAgenId = value;
+                        });
+                      },
               ),
           ],
         ),
@@ -405,15 +540,23 @@ class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
       margin: EdgeInsets.zero,
       child: ListTile(
         leading: const Icon(Icons.calendar_today_outlined),
-        title: const Text('Tanggal Transaksi'),
-        subtitle: Text(_formatTanggalLabel(_selectedTanggal)),
-        trailing: TextButton(
-          onPressed: _pickTanggal,
-          child: Text(
-            'Ubah',
-            style: TextStyle(color: theme.colorScheme.primary),
-          ),
+        title: Text(
+          _isEditMode ? 'Tanggal Transaksi (Terkunci)' : 'Tanggal Transaksi',
         ),
+        subtitle: Text(_formatTanggalLabel(_selectedTanggal)),
+        trailing: _isEditMode
+            ? Icon(
+                Icons.lock_outline,
+                size: 18,
+                color: theme.colorScheme.onSurfaceVariant,
+              )
+            : TextButton(
+                onPressed: _pickTanggal,
+                child: Text(
+                  'Ubah',
+                  style: TextStyle(color: theme.colorScheme.primary),
+                ),
+              ),
       ),
     );
   }
@@ -617,7 +760,11 @@ class _AmbilBarangScreenState extends State<AmbilBarangScreen> {
                       )
                     : const Icon(Icons.save_outlined),
                 label: Text(
-                  _isSaving ? 'Menyimpan...' : 'Simpan (Status BERJALAN)',
+                  _isSaving
+                      ? 'Menyimpan...'
+                      : _isEditMode
+                      ? 'Simpan Perubahan'
+                      : 'Simpan (Status BERJALAN)',
                 ),
               ),
             ),

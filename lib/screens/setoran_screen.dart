@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../models/item_transaksi.dart';
 import '../models/transaksi.dart';
 import '../services/local_db.dart';
+import 'ambil_barang_screen.dart';
 
 class SetoranScreen extends StatefulWidget {
   const SetoranScreen({
@@ -36,15 +37,22 @@ class _ItemControllers {
 }
 
 class _SetoranScreenState extends State<SetoranScreen> {
-  late final List<ItemTransaksi> _items;
-  late final List<_ItemControllers> _controllers;
+  late Transaksi _transaksi;
+  late List<ItemTransaksi> _items;
+  late List<_ItemControllers> _controllers;
   bool _isSaving = false;
+  bool _hasChanges = false;
 
   @override
   void initState() {
     super.initState();
-    _items = List<ItemTransaksi>.from(widget.transaksi.items);
-    _controllers = _items.map((item) {
+    _transaksi = widget.transaksi;
+    _items = List<ItemTransaksi>.from(_transaksi.items);
+    _controllers = _createControllers(_items);
+  }
+
+  List<_ItemControllers> _createControllers(List<ItemTransaksi> items) {
+    return items.map((item) {
       return _ItemControllers(
         terjual: TextEditingController(
           text: item.qtyTerjual > 0 ? item.qtyTerjual.toString() : '',
@@ -59,12 +67,48 @@ class _SetoranScreenState extends State<SetoranScreen> {
     }).toList();
   }
 
-  @override
-  void dispose() {
+  void _disposeControllers() {
     for (final c in _controllers) {
       c.dispose();
     }
+  }
+
+  @override
+  void dispose() {
+    _disposeControllers();
     super.dispose();
+  }
+
+  Future<void> _openEditBarang() async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => AmbilBarangScreen(transaksiToEdit: _transaksi),
+      ),
+    );
+    if (saved != true || !mounted) return;
+
+    final transaksiId = _transaksi.id;
+    if (transaksiId == null) return;
+
+    try {
+      final updated = await LocalDb.instance.getTransaksiById(transaksiId);
+      if (!mounted || updated == null) return;
+      final newItems = List<ItemTransaksi>.from(updated.items);
+      final newControllers = _createControllers(newItems);
+      final oldControllers = _controllers;
+      setState(() {
+        _transaksi = updated;
+        _items = newItems;
+        _controllers = newControllers;
+        _hasChanges = true;
+      });
+      for (final c in oldControllers) {
+        c.dispose();
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _showMessage('Gagal memuat ulang transaksi: $e', isError: true);
+    }
   }
 
   String _formatRupiah(int amount) {
@@ -127,8 +171,8 @@ class _SetoranScreenState extends State<SetoranScreen> {
       List.generate(_items.length, _buildUpdatedItem);
 
   bool get _canEdit =>
-      widget.transaksi.id != null &&
-      widget.transaksi.isBerjalan &&
+      _transaksi.id != null &&
+      _transaksi.isBerjalan &&
       _items.isNotEmpty;
 
   int get _totalDibawa =>
@@ -152,12 +196,12 @@ class _SetoranScreenState extends State<SetoranScreen> {
   bool get _isAllValid => _items.isNotEmpty && _jumlahItemBelumValid == 0;
 
   Future<void> _simpanSetoran() async {
-    final transaksiId = widget.transaksi.id;
+    final transaksiId = _transaksi.id;
     if (transaksiId == null) {
       _showMessage('ID transaksi tidak ditemukan.', isError: true);
       return;
     }
-    if (!widget.transaksi.isBerjalan) {
+    if (!_transaksi.isBerjalan) {
       _showMessage('Transaksi ini sudah berstatus SELESAI.', isError: true);
       return;
     }
@@ -184,7 +228,7 @@ class _SetoranScreenState extends State<SetoranScreen> {
       );
       if (!mounted) return;
       _showMessage(
-        'Setoran ${widget.transaksi.namaAgen} selesai disimpan '
+        'Setoran ${_transaksi.namaAgen} selesai disimpan '
         '(${_formatRupiah(_totalWajibSetor)}).',
       );
       Navigator.of(context).pop(true);
@@ -197,29 +241,36 @@ class _SetoranScreenState extends State<SetoranScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final transaksi = widget.transaksi;
+    final transaksi = _transaksi;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Laporan Setoran'),
-      ),
-      body: _items.isEmpty
-          ? const Center(
-              child: Text('Transaksi tidak memiliki item produk.'),
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              children: [
-                _buildHeaderCard(transaksi),
-                if (!transaksi.isBerjalan) ...[
-                  const SizedBox(height: 12),
-                  _buildSelesaiBanner(),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        Navigator.of(context).pop(_hasChanges);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Laporan Setoran'),
+        ),
+        body: _items.isEmpty
+            ? const Center(
+                child: Text('Transaksi tidak memiliki item produk.'),
+              )
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                children: [
+                  _buildHeaderCard(transaksi),
+                  if (!transaksi.isBerjalan) ...[
+                    const SizedBox(height: 12),
+                    _buildSelesaiBanner(),
+                  ],
+                  const SizedBox(height: 16),
+                  ...List.generate(_items.length, _buildItemCard),
                 ],
-                const SizedBox(height: 16),
-                ...List.generate(_items.length, _buildItemCard),
-              ],
-            ),
-      bottomNavigationBar: _items.isEmpty ? null : _buildBottomBar(),
+              ),
+        bottomNavigationBar: _items.isEmpty ? null : _buildBottomBar(),
+      ),
     );
   }
 
@@ -257,6 +308,15 @@ class _SetoranScreenState extends State<SetoranScreen> {
                 ],
               ),
             ),
+            if (transaksi.isBerjalan) ...[
+              IconButton(
+                icon: const Icon(Icons.edit_outlined, size: 20),
+                tooltip: 'Edit Barang',
+                visualDensity: VisualDensity.compact,
+                onPressed: _openEditBarang,
+              ),
+              const SizedBox(width: 2),
+            ],
             Chip(
               label: Text(transaksi.status.value),
               backgroundColor: transaksi.isSelesai

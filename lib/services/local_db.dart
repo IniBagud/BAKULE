@@ -347,6 +347,54 @@ class LocalDb {
     return rows.map(ItemTransaksi.fromMap).toList();
   }
 
+  /// Memperbarui daftar item pada transaksi yang sudah ada dalam satu transaksi DB.
+  Future<void> updateItemsTransaksi({
+    required int transaksiId,
+    required List<ItemTransaksi> items,
+  }) async {
+    if (items.isEmpty) {
+      throw ArgumentError('Transaksi minimal harus memiliki 1 item produk.');
+    }
+    for (final item in items) {
+      if (item.hargaDasar < 0) {
+        throw ArgumentError(
+          'harga_dasar untuk "${item.namaProduk}" tidak boleh negatif.',
+        );
+      }
+      if (item.qtyBawa <= 0) {
+        throw ArgumentError(
+          'qty_bawa untuk "${item.namaProduk}" harus lebih dari 0.',
+        );
+      }
+    }
+
+    final db = await database;
+    await db.transaction((txn) async {
+      final headerRows = await txn.query(
+        _tableTransaksi,
+        columns: ['id'],
+        where: 'id = ?',
+        whereArgs: [transaksiId],
+        limit: 1,
+      );
+      if (headerRows.isEmpty) {
+        throw ArgumentError('Transaksi dengan id $transaksiId tidak ditemukan.');
+      }
+
+      await txn.delete(
+        _tableItemTransaksi,
+        where: 'transaksi_id = ?',
+        whereArgs: [transaksiId],
+      );
+
+      for (final item in items) {
+        final itemData = item.copyWith(transaksiId: transaksiId).toMap()
+          ..remove('id');
+        await txn.insert(_tableItemTransaksi, itemData);
+      }
+    });
+  }
+
   Future<int> updateTransaksi(Transaksi transaksi) async {
     if (transaksi.id == null) {
       throw ArgumentError('Transaksi.id wajib diisi untuk update.');
